@@ -94,6 +94,10 @@ const server = createServer(async (req, res) => {
     state = { sessions: body.sessions || [], collected: body.collected || [], source: "extension" };
     return send(200, { ok: true });
   }
+  if (req.url === "/open-app" && req.method === "POST") {
+    commands.push({ action: "open_app" });
+    return send(200, { ok: true, queued: commands.length });
+  }
   if (req.url === "/open-session" && req.method === "POST") {
     if (body.url) commands.push({ action: "open_session", url: body.url });
     return send(200, { ok: true, queued: commands.length });
