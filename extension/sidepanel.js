@@ -1,239 +1,93 @@
-// Side panel UI + agent harness. Business logic: MoonBit core (core.js).
-import * as core from "./core.js";
-
-const inExtension = typeof chrome !== "undefined" && chrome.runtime?.id;
-const $ = (s) => document.querySelector(s);
-let sessions = [], collected = [], filter = "all", stopped = false, currentId = null;
-
-const DAY = 86400000;
-const iso = (offsetDays) => new Date(Date.now() + offsetDays * DAY).toISOString().slice(0, 10);
-function seed() {
-  const mk = (id, title, url, text, ageH, extra = {}) => {
-    const intent = core.classify_intent(title, url, text);
-    return { id, title, url, text, intent, intentLabel: core.intent_label(intent),
-      summary: core.summarize(title, text),
-      deadline: core.extract_deadline(text + title, new Date().getFullYear()),
-      tags: core.tags_for(title, url, text), openedAt: Date.now() - ageH * 3600000,
-      archived: false, done: false, ...extra };
-  };
-  sessions = [
-    mk("s1", "2026 MoonBit 黑客松项目申报", "https://example.com/moonbit-form",
-      `用 MoonBit 和 AI 编程工具做一个解决真实问题的开源项目。报名截止 ${iso(3)} 24:00，初审通过发 300 元 Token，通过验收发 500 元现金。`, 30, { formUnsubmitted: true }),
-    mk("s2", "MoonBit 语言文档 · JS 后端", "https://docs.example.com/moonbit-js",
-      "MoonBit 文档教程：编译到 JavaScript、FFI 与导出函数指南。", 96),
-    mk("s3", "MoonBit 语言文档 · JS 后端", "https://docs.example.com/moonbit-js",
-      "MoonBit 文档教程：编译到 JavaScript、FFI 与导出函数指南。", 95),
-    mk("s4", "春季优惠活动页", "https://shop.example.com/sale",
-      `限时优惠活动，活动截止 ${iso(-5)}，购物车里的商品参与满减。`, 120),
-    mk("s5", "GitHub · moon-session 仓库", "https://github.com/example/moon-session",
-      "代码仓库 issue 与 pull request 列表，agent 浏览器插件开发中。", 5),
-    mk("s6", "浏览器 Agent 架构文章", "https://blog.example.com/browser-agent",
-      "一篇讲浏览器 Native Agent 与 MCP 的博客文章，收藏待读。", 200),
-    mk("s7", "视频 · 黑客松往期路演", "https://video.example.com/roadshow",
-      "视频回放：往期黑客松项目路演。", 80),
-  ];
-  collected = [{ ...sessions[1], collectedAt: Date.now() - DAY }];
-  enrichAll();
-}
-function deadlineDays(d) { return d ? Math.floor((new Date(d + "T23:59:59") - Date.now()) / DAY) : -999; }
-function enrichAll() {
-  for (const s of sessions) {
-    const duplicate = sessions.some((o) => o.id !== s.id && o.url === s.url && !o.archived);
-    const [verdict, reason] = core.close_verdict(s.intent, deadlineDays(s.deadline),
-      Math.floor((Date.now() - s.openedAt) / 3600000), duplicate,
-      collected.some((c) => c.url === s.url), Boolean(s.formUnsubmitted), Boolean(s.pinned)).split("|");
-    s.verdict = verdict; s.verdictReason = reason; s.duplicate = duplicate;
-    s.state = core.session_state(verdict, Boolean(s.archived), Boolean(s.done));
-  }
-}
+// NotebookLM-style: tabs are sources, chat answers grounded in selected
+// sources with citations, notes pane generates summary/FAQ/timeline/actions.
+let sessions = [], collected = [], selected = new Set();
+const $ = (id) => document.getElementById(id);
+const demo = [
+  {id:"1",title:"2026 MoonBit 黑客松项目申报",url:"https://example.com/form",summary:"报名表，截止 2026-12-31，表单未提交",intentLabel:"报名/申报",verdict:"keep",verdictReason:"表单未提交",state:"active",deadline:"2026-12-31"},
+  {id:"2",title:"MoonBit 语言文档",url:"https://example.com/docs",summary:"语言文档，超过 3 天未访问",intentLabel:"资料",verdict:"close",verdictReason:"超过 3 天未访问且无截止日期",state:"closable",deadline:""},
+];
 async function load() {
-  if (inExtension) {
-    const res = await chrome.runtime.sendMessage({ type: "list" }).catch(() => null);
-    if (res?.sessions?.length) { sessions = res.sessions; collected = res.collected || []; enrichAll(); render(); return; }
-  }
-  seed(); render();
+  try {
+    const r = await chrome.runtime.sendMessage({type:"list"});
+    sessions = (r.sessions||[]).filter(s=>!s.archived); collected = r.collected||[];
+  } catch { sessions = demo; }
+  if (!selected.size) sessions.forEach(s=>selected.add(s.id));
+  renderSources();
+  $("count").textContent = sessions.length + " 个来源 · 已选 " + selected.size;
 }
-const stateLabel = { active: "进行中", pending: "待处理", closable: "可关闭", archived: "已归档", done: "已完成" };
-function visible() {
-  if (filter === "collected") return collected;
-  if (filter === "all") return sessions.filter((s) => !s.archived);
-  return sessions.filter((s) => s.state === filter);
-}
-function render() {
-  enrichAll();
-  const live = sessions.filter((s) => !s.archived);
-  $("#stats").innerHTML = [
-    [live.length, "个 session"], [live.filter((s) => s.state === "closable").length, "可关闭"],
-    [live.filter((s) => s.deadline && deadlineDays(s.deadline) >= 0).length, "带截止"],
-    [collected.length, "已收集"],
-  ].map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join("");
-  const items = visible();
-  $("#empty").hidden = items.length > 0;
-  $("#list").innerHTML = items.map((s) => `
-    <article class="card" data-id="${s.id}">
-      <h3 data-act="detail">${escapeHtml(s.title)}</h3>
-      <div class="meta">
-        <span class="pill ${s.state}">${stateLabel[s.state] || s.state}</span>
-        <span class="pill">${escapeHtml(s.intentLabel)}</span>
-        ${s.deadline ? `<span class="pill deadline">截止 ${s.deadline} · ${core.deadline_label(deadlineDays(s.deadline))}</span>` : ""}
-        ${(s.tags || "").split(",").filter(Boolean).map((t) => `<span class="pill">${escapeHtml(t)}</span>`).join("")}
-      </div>
-      <p class="summary">${escapeHtml(s.summary)}</p>
-      <p class="reason ${s.verdict}">${s.verdict === "close" ? "可以关：" : s.verdict === "confirm" ? "先确认：" : "别关："}${escapeHtml(s.verdictReason || "")}</p>
-      <div class="actions">
-        <button data-act="detail">和 agent 聊</button>
-        <button data-act="focus">打开</button>
-        <button data-act="collect">收集</button>
-        <button data-act="done">标记完成</button>
-        <button data-act="close">${s.verdict === "close" ? "关闭并存摘要" : "归档"}</button>
-      </div>
-    </article>`).join("");
-}
-const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// --- Harness: perceive -> plan -> confirm -> act -> observe, each step visible.
-async function runHarness(command, actFn) {
-  stopped = false;
-  const steps = core.plan_action(command).split(">");
-  $("#harness").hidden = false;
-  $("#steps").innerHTML = steps.map((s) => `<li>${escapeHtml(s)}</li>`).join("");
-  const lis = [...$("#steps").children];
-  for (let i = 0; i < steps.length; i++) {
-    if (stopped) { lis[i].textContent += "（已停止，你已接管）"; return false; }
-    lis[i].className = "doing";
-    await sleep(420);
-    if (steps[i].startsWith("act") && actFn) await actFn();
-    lis[i].className = "done";
-  }
-  return true;
-}
-$("#btn-stop").onclick = () => { stopped = true; };
-
-function confirmModal(title, bodyHtml) {
-  return new Promise((resolve) => {
-    $("#modal-title").textContent = title;
-    $("#modal-body").innerHTML = bodyHtml;
-    $("#modal").hidden = false;
-    $("#modal-ok").onclick = () => { $("#modal").hidden = true; resolve(true); };
-    $("#modal-cancel").onclick = () => { $("#modal").hidden = true; resolve(false); };
+function renderSources() {
+  const q = $("search").value.trim();
+  $("list").innerHTML = sessions.filter(s=>!q||s.title.includes(q)).map(s=>`
+    <label class="source"><input type="checkbox" data-id="${s.id}" ${selected.has(s.id)?"checked":""}>
+    <span><b><span class="dot ${s.state}"></span>${s.title}</b>
+    <small>${s.intentLabel||""}${s.deadline?" · 截止 "+s.deadline:""} · ${s.verdictReason||""}</small></span></label>`).join("")
+    || "<p>还没有来源，打开几个网页试试。</p>";
+  document.querySelectorAll("#list input").forEach(c=>c.onchange=()=>{
+    c.checked ? selected.add(c.dataset.id) : selected.delete(c.dataset.id);
+    $("count").textContent = sessions.length + " 个来源 · 已选 " + selected.size;
   });
 }
-
-$("#btn-clean").onclick = async () => {
-  enrichAll();
-  const closable = sessions.filter((s) => !s.archived && s.verdict === "close");
-  const keep = sessions.filter((s) => !s.archived && s.verdict !== "close");
-  if (!closable.length) { alert("现在没有可安全关闭的标签。"); return; }
-  const ok = await confirmModal("一键清理",
-    `<p>将关闭 <b>${closable.length}</b> 个标签，关闭前自动把摘要存进收集箱：</p><ul>${
-      closable.map((s) => `<li>${escapeHtml(s.title)}<br><span class="muted">${escapeHtml(s.verdictReason)}</span></li>`).join("")}</ul>
-     <p>保留 ${keep.length} 个（含表单未提交/截止临近的重要标签）。</p>`);
-  if (!ok) return;
-  await runHarness("清理标签", async () => {
-    for (const s of closable) await closeSession(s);
-  });
-  render();
-};
-async function closeSession(s) {
-  if (!collected.some((c) => c.url === s.url)) collected.unshift({ ...s, collectedAt: Date.now() });
-  s.archived = true;
-  if (inExtension) await chrome.runtime.sendMessage({ type: "close", id: s.id }).catch(() => {});
+function sel() { return sessions.filter(s=>selected.has(s.id)); }
+function say(text, me=false) {
+  const d=document.createElement("div"); d.className="msg "+(me?"me":"agent"); d.innerHTML=text;
+  $("chat").appendChild(d); $("chat").scrollTop=$("chat").scrollHeight; return d;
 }
-$("#list").onclick = async (e) => {
-  const btn = e.target.closest("[data-act]"); if (!btn) return;
-  const id = e.target.closest(".card")?.dataset.id;
-  const s = sessions.find((x) => x.id === id) || collected.find((x) => x.id === id);
-  if (!s) return;
-  const act = btn.dataset.act;
-  if (act === "detail") openDetail(s);
-  if (act === "focus") {
-    if (inExtension) chrome.runtime.sendMessage({ type: "focus", id: s.id });
-    else window.open(s.url, "_blank");
+function cite(list) { return list.map((s,i)=>` <span class="cite">[${i+1}]</span>`).join(""); }
+async function answer(q) {
+  const src = sel();
+  if (/清理|关掉.*可以|帮我关/.test(q)) {
+    const closable = src.filter(s=>s.verdict==="close");
+    if (!closable.length) return say("选中的来源里没有可安全关闭的。表单未提交、有截止日期的我都不会动。");
+    say(`可以关 ${closable.length} 个，关之前我会先存摘要到收集箱：\n` +
+        closable.slice(0,10).map(s=>"· "+s.title).join("\n") + (closable.length>10?`\n…等共 ${closable.length} 个`:""));
+    for (const s of closable) { try{ await chrome.runtime.sendMessage({type:"close",id:s.id}); }catch{} }
+    say("关完了，摘要都在收集箱里，之后能搜回来。"); load(); return;
   }
-  if (act === "collect") await runHarness("收集这个页面", async () => {
-    if (!collected.some((c) => c.url === s.url)) collected.unshift({ ...s, collectedAt: Date.now() });
-    if (inExtension) await chrome.runtime.sendMessage({ type: "collect", id: s.id }).catch(() => {});
-    render();
-  });
-  if (act === "done") { s.done = true; if (inExtension) chrome.runtime.sendMessage({ type: "done", id: s.id }); render(); }
-  if (act === "close") {
-    if (s.verdict !== "close") {
-      const ok = await confirmModal("这个标签建议保留",
-        `<p>${escapeHtml(s.verdictReason)}。确定要归档吗？摘要会先存进收集箱。</p>`);
-      if (!ok) return;
-    }
-    await closeSession(s); render();
+  if (/哪些.*关|可以关/.test(q)) {
+    const c=src.filter(s=>s.verdict==="close"), k=src.filter(s=>s.verdict!=="close");
+    return say(`可关 ${c.length} 个：\n`+c.slice(0,10).map(s=>"· "+s.title+"（"+s.verdictReason+"）").join("\n")+
+      `\n\n别关 ${k.length} 个，原因主要是表单未提交或有截止日期。`);
   }
-};
-$("#filters").onclick = (e) => {
-  const b = e.target.closest("[data-f]"); if (!b) return;
-  filter = b.dataset.f;
-  [...$("#filters").children].forEach((x) => x.classList.toggle("on", x === b));
-  render();
-};
-async function doSearch() {
-  const q = $("#search").value.trim(); if (!q) return;
-  await runHarness("找 " + q, null);
-  const pool = [...sessions, ...collected];
-  const ranked = pool.map((s) => ({ s, score: core.score_search(q, s.title, s.summary, s.tags || "", s.intent) }))
-    .filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
-  if (!ranked.length) { alert("没找到相关的 session。换个说法试试，比如「报名」或「黑客松」。"); return; }
-  openDetail(ranked[0].s, `你找的应该是这个（相关度 ${ranked[0].score}）：`);
-}
-$("#btn-search").onclick = doSearch;
-$("#search").onkeydown = (e) => { if (e.key === "Enter") doSearch(); };
-
-function openDetail(s, intro = "") {
-  currentId = s.id;
-  const d = $("#detail"); d.hidden = false;
-  d.innerHTML = `<h3 style="margin:0">${escapeHtml(s.title)}</h3>
-    <p class="muted small">${escapeHtml(s.url)}</p>
-    <p>${escapeHtml(s.summary)}</p>
-    <p class="reason ${s.verdict}">${escapeHtml(s.verdictReason || "")}</p>
-    <div class="chat" id="chat">${intro ? `<div class="msg agent">${escapeHtml(intro)}</div>` : ""}
-      <div class="msg agent">这是${escapeHtml(s.intentLabel)}类 session。问我它为什么开着、能不能关，或让我收集它。</div></div>
-    <div class="askrow"><input id="ask" placeholder="问 agent…"><button id="btn-ask" class="primary">发送</button></div>`;
-  d.scrollIntoView({ behavior: "smooth" });
-  const ask = async () => {
-    const q = $("#ask").value.trim(); if (!q) return;
-    $("#chat").insertAdjacentHTML("beforeend", `<div class="msg me">${escapeHtml(q)}</div>`);
-    $("#ask").value = "";
-    const answer = await agentAnswer(q, s);
-    $("#chat").insertAdjacentHTML("beforeend", `<div class="msg agent">${escapeHtml(answer)}</div>`);
-    $("#chat").scrollTop = 1e9;
-  };
-  $("#btn-ask").onclick = ask;
-  $("#ask").onkeydown = (e) => { if (e.key === "Enter") ask(); };
-}
-async function agentAnswer(q, s) {
-  const url = localStorage.getItem("llm-url"), key = localStorage.getItem("llm-key"),
-    model = localStorage.getItem("llm-model") || "gpt-4o-mini";
-  if (url && key) {
-    try {
-      const res = await fetch(url.replace(/\/$/, "") + "/chat/completions", {
-        method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + key },
-        body: JSON.stringify({ model, messages: [
-          { role: "system", content: "你是浏览器 agent，基于这个网页 session 回答，简洁中文。" },
-          { role: "user", content: `页面：${s.title}\n摘要：${s.summary}\n意图：${s.intentLabel}\n截止：${s.deadline || "无"}\n问题：${q}` }] }),
-      });
-      const data = await res.json();
-      return data.choices?.[0]?.message?.content || "LLM 无返回，已回退规则版。";
-    } catch { /* fall through to rules */ }
+  if (/总结|概括|讲什么|干什么/.test(q)) {
+    const by={}; src.forEach(s=>{by[s.intentLabel]=(by[s.intentLabel]||0)+1});
+    return say(`你选了 ${src.length} 个来源，主要是：`+
+      Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${v} 个`).join("、")+"。\n\n"+
+      src.slice(0,8).map((s,i)=>`${s.summary||s.title} <span class="cite">[${i+1}]</span>`).join("\n"));
   }
-  return core.answer_about(q, s.title, s.summary, s.intent, s.deadline || "", s.verdictReason || "");
+  if (/关系|关联/.test(q)) {
+    const by={}; src.forEach(s=>{(by[s.intentLabel]=by[s.intentLabel]||[]).push(s.title)});
+    return say("按意图分组看，它们是这样关联的：\n\n"+
+      Object.entries(by).map(([k,v])=>`【${k}】${v.length} 个\n`+v.slice(0,5).map(t=>"· "+t).join("\n")).join("\n\n"));
+  }
+  // search-like question: match titles/summaries
+  const hits = src.filter(s=>(s.title+s.summary).split("").some(ch=>q.includes(ch)) &&
+    q.replace(/[？?，。\s]/g,"").split("").filter(ch=>(s.title+s.summary).includes(ch)).length>=2);
+  if (hits.length) return say("在选中的来源里找到相关的：\n"+
+    hits.slice(0,8).map((s,i)=>`· ${s.title} — ${s.summary||""} <span class="cite">[${i+1}]</span>`).join("\n"));
+  say(`我看了选中的 ${src.length} 个来源，没找到直接相关的。你可以换个说法，或者先在「来源」里勾选更多页面再问。`);
 }
-$("#btn-export").onclick = () => {
-  const md = "# moon-session 收集箱\n\n" + collected.map((s) =>
-    core.markdown_block(s.title, s.url, s.summary, s.intent, s.deadline || "", s.tags || "")).join("\n");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([md], { type: "text/markdown" }));
-  a.download = "moon-session-collected.md"; a.click();
-};
-$("#btn-save-llm").onclick = () => {
-  localStorage.setItem("llm-url", $("#llm-url").value.trim());
-  localStorage.setItem("llm-key", $("#llm-key").value.trim());
-  localStorage.setItem("llm-model", $("#llm-model").value.trim());
-  alert("已保存（只存在本地）。");
-};
-load();
+function note(kind) {
+  const src=sel(); let text="";
+  if (kind==="summary") text="📋 摘要\n\n"+src.slice(0,12).map(s=>"· "+(s.summary||s.title)).join("\n");
+  if (kind==="faq") text="❓ FAQ\n\n"+src.slice(0,6).map(s=>`问：${s.title} 是干什么的？\n答：${s.summary||s.intentLabel}`).join("\n\n");
+  if (kind==="timeline") text="🕐 时间线（按截止日期）\n\n"+
+    (src.filter(s=>s.deadline).sort((a,b)=>a.deadline.localeCompare(b.deadline))
+      .map(s=>s.deadline+" · "+s.title).join("\n")||"选中的来源没有截止日期。");
+  if (kind==="actions") text="✅ 待办\n\n"+
+    (src.filter(s=>s.verdict!=="close").slice(0,12).map(s=>"☐ "+s.title+(s.deadline?"（截止 "+s.deadline+"）":"")).join("\n")||"没有待办。");
+  const d=document.createElement("div"); d.className="note"; d.textContent=text;
+  $("notes").prepend(d);
+}
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  ["sources","chat","notes"].forEach(t=>$("pane-"+t).hidden = t!==b.dataset.t);
+});
+$("search").oninput=renderSources;
+$("sel-all").onclick=()=>{sessions.forEach(s=>selected.add(s.id));load()};
+$("sel-none").onclick=()=>{selected.clear();load()};
+$("btn-clean").onclick=()=>{document.querySelector('[data-t="chat"]').click();say("帮我清理可以关的",true);answer("帮我清理可以关的")};
+document.querySelectorAll("#quick button").forEach(b=>b.onclick=()=>{say(b.dataset.q,true);answer(b.dataset.q)});
+document.querySelectorAll("[data-note]").forEach(b=>b.onclick=()=>note(b.dataset.note));
+$("send").onclick=()=>{const v=$("input").value.trim();if(!v)return;$("input").value="";say(v,true);answer(v)};
+$("input").onkeydown=(e)=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("send").click()}};
+load().then(()=>say("你好，我是你的浏览器 agent。你打开的每个标签都是一个来源，在「来源」里勾选，问我问题我会基于它们回答并标注出处。\n\n先试试：哪些可以关？"));
