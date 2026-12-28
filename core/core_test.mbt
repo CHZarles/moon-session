@@ -131,3 +131,18 @@ test "deadline label and session state" {
   assert_eq(session_state("keep", true, false), "archived")
   assert_eq(session_state("keep", false, true), "done")
 }
+
+///|
+test "search answer and json escape" {
+  assert_true(score_search("", "标题", "摘要", "", "other") > 0)
+  assert_true(
+    score_search("报名", "无关标题", "无关摘要", "", "signup") > 0,
+  )
+  assert_true(
+    answer_about("能关吗", "申报表", "摘要。", "signup", "2026-12-31", "表单未提交")
+    .contains("截止日期"),
+  )
+  assert_eq(json_escape("a\"b\nc"), "a\\\"b\\nc")
+  assert_true(plan_action("帮我找报名页").contains("排序"))
+  assert_true(plan_action("填一下表单").contains("安全检查"))
+}
