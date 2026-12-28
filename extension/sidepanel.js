@@ -48,9 +48,21 @@ function renderSources() {
   document.querySelectorAll("[data-focus]").forEach(el=>el.onclick=async(e)=>{
     e.preventDefault();
     const s=sessions.find(x=>x.id===el.dataset.focus);
-    say(`打开「${s.title}」`,true);
-    try{ await chrome.runtime.sendMessage({type:"focus",id:s.id}); }
-    catch{ window.open(s.url,"_blank"); }
+    // Show the webpage inside this one page, chat stays on the side.
+    const frame=document.getElementById("frame");
+    if (frame) {
+      frame.src=s.url; frame.hidden=false;
+      document.getElementById("frame-empty").hidden=true;
+      document.getElementById("web-title").textContent=s.title;
+      document.getElementById("web-open").onclick=async()=>{
+        try{ await chrome.runtime.sendMessage({type:"focus",id:s.id}); }
+        catch{ window.open(s.url,"_blank"); }
+      };
+      say(`正在看「${s.title}」。问我这个页面，或者让我总结、清理都可以。`);
+    } else {
+      try{ await chrome.runtime.sendMessage({type:"focus",id:s.id}); }
+      catch{ window.open(s.url,"_blank"); }
+    }
   });
   document.querySelectorAll("[data-clean-cat]").forEach(b=>b.onclick=async()=>{
     const list=sessions.filter(s=>s.intentLabel===b.dataset.cleanCat && s.verdict==="close");
