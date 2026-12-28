@@ -1,0 +1,43 @@
+// Generated file, DON'T EDIT IT
+package "CHZarles/moon-session/core"
+
+// Values
+pub fn answer_about(String, String, String, String, String, String) -> String
+
+pub fn classify_intent(String, String, String) -> String
+
+pub fn close_verdict(String, Int32, Int32, Bool, Bool, Bool, Bool) -> String
+
+pub fn extract_deadline(String, Int32) -> String
+
+pub fn intent_label(String) -> String
+
+pub fn json_escape(String) -> String
+
+pub fn markdown_block(String, String, String, String, String, String) -> String
+
+pub fn mcp_result(String, Bool) -> String
+
+pub fn mcp_route(String) -> String
+
+pub fn mcp_tool_list() -> String
+
+pub fn plan_action(String) -> String
+
+pub fn safety_check(String, String) -> String
+
+pub fn score_search(String, String, String, String, String) -> Int32
+
+pub fn session_state(String, Bool, Bool) -> String
+
+pub fn summarize(String, String) -> String
+
+pub fn tags_for(String, String, String) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

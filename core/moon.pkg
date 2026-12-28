@@ -1,0 +1,25 @@
+options(
+  link: {
+    "js": {
+      "exports": [
+        "classify_intent",
+        "intent_label",
+        "extract_deadline",
+        "summarize",
+        "tags_for",
+        "close_verdict",
+        "session_state",
+        "score_search",
+        "safety_check",
+        "plan_action",
+        "answer_about",
+        "json_escape",
+        "markdown_block",
+        "mcp_tool_list",
+        "mcp_route",
+        "mcp_result",
+      ],
+      "format": "esm",
+    },
+  },
+)

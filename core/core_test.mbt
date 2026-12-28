@@ -1,0 +1,99 @@
+///|
+test "intent classification" {
+  assert_eq(
+    classify_intent(
+      "MoonBit 黑客松项目申报", "https://example.com/form", "请填写报名表",
+    ),
+    "signup",
+  )
+  assert_eq(
+    classify_intent("购物车", "https://jd.com/cart", "优惠价格"),
+    "shopping",
+  )
+  assert_eq(
+    classify_intent(
+      "MoonBit 文档", "https://docs.example.com", "教程指南",
+    ),
+    "reference",
+  )
+}
+
+///|
+test "deadline extraction" {
+  assert_eq(
+    extract_deadline("报名截止 2026-12-31 24:00", 2026),
+    "2026-12-31",
+  )
+  assert_eq(extract_deadline("截止日期 12月31日", 2026), "2026-12-31")
+  assert_eq(extract_deadline("没有日期的页面", 2026), "")
+}
+
+///|
+test "close verdict protects important tabs" {
+  assert_true(
+    close_verdict("signup", 3, 100, false, false, true, false).contains("keep"),
+  )
+  assert_true(
+    close_verdict("event", 2, 100, false, false, false, false).contains("keep"),
+  )
+  assert_true(
+    close_verdict("reading", -999, 100, true, false, false, false).contains(
+      "close",
+    ),
+  )
+  assert_true(
+    close_verdict("event", -5, 10, false, false, false, false).contains("close"),
+  )
+  assert_true(
+    close_verdict("reference", -999, 100, false, true, false, false).contains(
+      "close",
+    ),
+  )
+}
+
+///|
+test "search scoring" {
+  assert_true(
+    score_search(
+      "黑客松", "MoonBit 黑客松申报", "报名截止", "黑客松", "signup",
+    ) >
+    0,
+  )
+  assert_eq(
+    score_search("不存在的词xyz", "标题", "摘要", "", "other"),
+    0,
+  )
+}
+
+///|
+test "safety gate" {
+  assert_eq(safety_check("password", "pwd"), "block")
+  assert_eq(safety_check("text", "身份证号码"), "block")
+  assert_eq(safety_check("submit", "提交报名"), "confirm")
+  assert_eq(safety_check("text", "项目名称"), "allow")
+}
+
+///|
+test "harness plan and mcp" {
+  assert_true(plan_action("清理一下标签").contains("confirm"))
+  assert_eq(mcp_route("list_sessions"), "list")
+  assert_eq(mcp_route("nope"), "")
+  assert_true(mcp_tool_list().contains("search_sessions"))
+  assert_true(mcp_result("ok", false).contains("\"isError\":false"))
+}
+
+///|
+test "summary tags markdown" {
+  assert_true(
+    summarize(
+      "标题", "这是一个足够长的页面正文句子，用于生成摘要。后面还有内容。",
+    ).length() >=
+    12,
+  )
+  assert_true(tags_for("MoonBit 黑客松", "", "").contains("MoonBit"))
+  assert_true(
+    markdown_block("T", "https://x", "S", "signup", "2026-12-31", "报名").contains(
+      "截止",
+    ),
+  )
+}
