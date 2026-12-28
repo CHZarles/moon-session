@@ -125,3 +125,10 @@ moon run cmd/main --target js   # 核心逻辑 CLI 演示
 ## 许可证
 
 MIT，见 [LICENSE](LICENSE)。
+
+## 捕获默认浏览器打开
+
+两层捕获，链接进来先变 session、不是裸 tab：
+
+1. **扩展层**：外部应用在 Chrome 里新开的标签（无 opener）会被捕获，登记为 session 并跳到 session 页（`extension/session.html`），侧边栏自动打开。`captureExternal` 开关存于扩展 storage，默认开。
+2. **系统层**：`native/macos-opener/` 是 macOS 默认浏览器替身 App。运行 `build.sh` 后在系统设置里把它设为默认网页浏览器，之后任何 App 里点的 http/https 链接先到它，它 POST 到 bridge `/open-session`，扩展轮询后打开 session 页；bridge 不在线时回退用 Chrome 打开原链接，不丢链接。

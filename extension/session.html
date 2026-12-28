@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>moon-session</title>
+<style>body{font-family:system-ui;margin:40px auto;max-width:720px;padding:0 20px;color:#222}h1{font-size:22px}.url{word-break:break-all;color:#555}button{padding:10px 18px;border-radius:8px;border:0;background:#111;color:#fff;cursor:pointer;margin-right:8px}.ghost{background:#eee;color:#111}#log{white-space:pre-wrap;background:#f6f6f6;padding:16px;border-radius:12px;margin-top:20px;min-height:120px}</style>
+<h1>🌙 这是一个 session，不是 tab</h1>
+<p class="url" id="url"></p>
+<p>这个链接被 moon-session 捕获了：它已经作为一个 agent session 登记（记得为什么打开、之后能找回、能判断能不能关），而不是散落成一个裸标签页。</p>
+<button id="open">在 session 内打开原网页</button>
+<button class="ghost" id="collect">先收集，稍后处理</button>
+<div id="log">session 已创建。打开侧边栏可以看到它，桌面 agent 也能通过 MCP 读到它。</div>
+<script src="session.js"></script>

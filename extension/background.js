@@ -65,6 +65,17 @@ async function pollBridgeCommands() {
     const res = await fetch(BRIDGE + "/commands");
     const { commands } = await res.json();
     for (const cmd of commands || []) {
+      if (cmd.action === "open_session" && cmd.url) {
+        // Native default-browser helper captured a link: open a session, not a tab.
+        const tab = await chrome.tabs.create({ url: chrome.runtime.getURL("session.html") + "?url=" + encodeURIComponent(cmd.url) });
+        sessions[tab.id] = enrich({
+          id: String(tab.id), tabId: tab.id, title: cmd.url, url: cmd.url,
+          summary: "默认浏览器捕获，已打开为 session", intent: core.classify_intent("", cmd.url, ""),
+          intentLabel: core.intent_label(core.classify_intent("", cmd.url, "")),
+          deadline: "", tags: ["默认浏览器捕获"], openedAt: Date.now(), lastSeenAt: Date.now(),
+          formUnsubmitted: false, pinned: false, archived: false, done: false, source: "default-browser",
+        });
+      }
       if (cmd.action === "close" && sessions[cmd.id]?.verdict === "close") {
         await chrome.tabs.remove(Number(cmd.id)).catch(() => {});
         if (sessions[cmd.id]) sessions[cmd.id].archived = true;
@@ -76,7 +87,27 @@ async function pollBridgeCommands() {
 
 chrome.runtime.onInstalled.addListener(() => { restore().then(scanAll); });
 chrome.action.onClicked.addListener((tab) => chrome.sidePanel.open({ windowId: tab.windowId }));
-chrome.tabs.onCreated.addListener((tab) => { restore().then(() => snapshotTab(tab)).then(persist); });
+// Capture default-browser opens: a tab created by an external app (no opener)
+// is turned into a session page instead of a raw tab.
+chrome.tabs.onCreated.addListener(async (tab) => {
+  await restore();
+  const url = tab.pendingUrl || tab.url || "";
+  const { captureExternal = true } = await chrome.storage.local.get("captureExternal");
+  if (captureExternal && !tab.openerTabId && /^https?:/.test(url) && !url.includes("127.0.0.1:8790")) {
+    sessions[tab.id] = enrich({
+      id: String(tab.id), tabId: tab.id, title: url, url,
+      summary: "由外部应用打开，已捕获为 session", intent: core.classify_intent("", url, ""),
+      intentLabel: core.intent_label(core.classify_intent("", url, "")),
+      deadline: "", tags: ["外部打开"], openedAt: Date.now(), lastSeenAt: Date.now(),
+      formUnsubmitted: false, pinned: false, archived: false, done: false, source: "external-capture",
+    });
+    await persist();
+    await chrome.tabs.update(tab.id, { url: chrome.runtime.getURL("session.html") + "?url=" + encodeURIComponent(url) });
+    chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+    return;
+  }
+  snapshotTab(tab).then(persist);
+});
 chrome.tabs.onUpdated.addListener((_id, info, tab) => {
   if (info.status === "complete") restore().then(() => snapshotTab(tab)).then(persist);
 });

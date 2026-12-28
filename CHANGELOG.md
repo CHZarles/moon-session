@@ -11,3 +11,6 @@
 - Chrome MV3 扩展：标签页即 agent session、侧边栏 session 列表、一键清理、收集箱、每 session agent 对话、导航拦截做链接复用提示。
 - 本地 MCP 桥接：`list_sessions` / `read_session` / `close_session` / `collect_page` / `search_sessions`，附桌面 agent 演示客户端。
 - 无 LLM Key 可完整演示：规则版 agent 兜底，内置示例 session 数据。
+
+## 2026-12-28
+- 新增默认浏览器捕获：扩展捕获外部打开的标签并转为 session 页；macOS 原生 opener App 可注册为默认浏览器，经 bridge `/open-session` 打开 session 而非 tab。
