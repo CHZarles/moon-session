@@ -36,3 +36,4 @@ footer{display:flex;flex-direction:column;gap:6px;border:1px solid #e5e5e5;borde
 .note{background:#f9f9f9;border:1px solid #ececec;border-radius:14px;padding:12px;margin-bottom:10px;white-space:pre-wrap;font-size:13px;line-height:1.65}
 
 [hidden]{display:none!important}
+.src-main{cursor:pointer;flex:1}.src-main:hover b{color:#1a73e8;text-decoration:underline}

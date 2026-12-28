@@ -38,12 +38,19 @@ function renderSources() {
       (closable?`<button data-clean-cat="${k}">清理本类</button>`:"")+`</div>`+
       items.map(s=>`
     <label class="source"><input type="checkbox" data-id="${s.id}" ${selected.has(s.id)?"checked":""}>
-    <span><b><span class="dot ${s.state}"></span>${s.title}</b>
+    <span class="src-main" data-focus="${s.id}" title="点击打开网页"><b><span class="dot ${s.state}"></span>${s.title}</b>
     <small>${s.deadline?"截止 "+s.deadline+" · ":""}${s.verdictReason||""}</small></span></label>`).join("");
   }).join("") || "<p>还没有来源，打开几个网页试试。</p>";
   document.querySelectorAll("#list input").forEach(c=>c.onchange=()=>{
     c.checked ? selected.add(c.dataset.id) : selected.delete(c.dataset.id);
     $("count").textContent = sessions.length + " 个来源 · 已选 " + selected.size;
+  });
+  document.querySelectorAll("[data-focus]").forEach(el=>el.onclick=async(e)=>{
+    e.preventDefault();
+    const s=sessions.find(x=>x.id===el.dataset.focus);
+    say(`打开「${s.title}」`,true);
+    try{ await chrome.runtime.sendMessage({type:"focus",id:s.id}); }
+    catch{ window.open(s.url,"_blank"); }
   });
   document.querySelectorAll("[data-clean-cat]").forEach(b=>b.onclick=async()=>{
     const list=sessions.filter(s=>s.intentLabel===b.dataset.cleanCat && s.verdict==="close");
