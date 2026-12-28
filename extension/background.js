@@ -76,6 +76,9 @@ async function pollBridgeCommands() {
           formUnsubmitted: false, pinned: false, archived: false, done: false, source: "default-browser",
         });
       }
+      if (cmd.action === "open_app") {
+        await chrome.windows.create({ url: chrome.runtime.getURL("app.html"), type: "popup", width: 1280, height: 860 });
+      }
       if (cmd.action === "close" && sessions[cmd.id]?.verdict === "close") {
         await chrome.tabs.remove(Number(cmd.id)).catch(() => {});
         if (sessions[cmd.id]) sessions[cmd.id].archived = true;
@@ -87,10 +90,7 @@ async function pollBridgeCommands() {
 
 chrome.runtime.onInstalled.addListener(() => { restore().then(scanAll); });
 chrome.action.onClicked.addListener(async () => {
-  const url = chrome.runtime.getURL("app.html");
-  const tabs = await chrome.tabs.query({ url });
-  if (tabs.length) await chrome.tabs.update(tabs[0].id, { active: true });
-  else await chrome.tabs.create({ url });
+  await chrome.windows.create({ url: chrome.runtime.getURL("app.html"), type: "popup", width: 1280, height: 860 });
 });
 // Capture default-browser opens: a tab created by an external app (no opener)
 // is turned into a session page instead of a raw tab.
