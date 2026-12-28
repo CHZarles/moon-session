@@ -434,3 +434,22 @@ pub fn mcp_result(payload : String, is_error : Bool) -> String {
   (if is_error { "true" } else { "false" }) +
   "}"
 }
+
+///|
+/// Human-readable deadline urgency for the side panel.
+/// deadline_days: -999 = no deadline, negative = past.
+pub fn deadline_label(deadline_days : Int32) -> String {
+  if deadline_days == -999 {
+    "无截止"
+  } else if deadline_days < 0 {
+    "已过期 " + (-deadline_days).to_string() + " 天"
+  } else if deadline_days == 0 {
+    "今天截止"
+  } else if deadline_days <= 3 {
+    "还剩 " + deadline_days.to_string() + " 天 · 紧急"
+  } else if deadline_days <= 7 {
+    "还剩 " + deadline_days.to_string() + " 天 · 临近"
+  } else {
+    "还剩 " + deadline_days.to_string() + " 天"
+  }
+}

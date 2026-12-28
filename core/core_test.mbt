@@ -120,3 +120,14 @@ test "safety gate sensitive fields" {
   assert_eq(safety_check("button", "付款"), "confirm")
   assert_eq(safety_check("text", "邮箱"), "allow")
 }
+
+///|
+test "deadline label and session state" {
+  assert_eq(deadline_label(-999), "无截止")
+  assert_eq(deadline_label(0), "今天截止")
+  assert_true(deadline_label(2).contains("紧急"))
+  assert_true(deadline_label(-5).contains("已过期"))
+  assert_eq(session_state("close", false, false), "closable")
+  assert_eq(session_state("keep", true, false), "archived")
+  assert_eq(session_state("keep", false, true), "done")
+}
