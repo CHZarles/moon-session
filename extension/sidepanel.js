@@ -1,6 +1,6 @@
 // NotebookLM-style: tabs are sources, chat answers grounded in selected
 // sources with citations, notes pane generates summary/FAQ/timeline/actions.
-let sessions = [], collected = [], selected = new Set();
+let sessions = [], collected = [], selected = new Set(), catFilter = "全部";
 const $ = (id) => document.getElementById(id);
 const demo = [
   {id:"1",title:"2026 MoonBit 黑客松项目申报",url:"https://example.com/form",summary:"报名表，截止 2026-12-31，表单未提交",intentLabel:"报名/申报",verdict:"keep",verdictReason:"表单未提交",state:"active",deadline:"2026-12-31"},
@@ -15,16 +15,40 @@ async function load() {
   renderSources();
   $("count").textContent = sessions.length + " 个来源 · 已选 " + selected.size;
 }
+function categories() {
+  const by = {};
+  sessions.forEach(s=>{ const k=s.intentLabel||"其他"; (by[k]=by[k]||[]).push(s); });
+  return Object.entries(by).sort((a,b)=>b[1].length-a[1].length);
+}
 function renderSources() {
   const q = $("search").value.trim();
-  $("list").innerHTML = sessions.filter(s=>!q||s.title.includes(q)).map(s=>`
+  const cats = categories();
+  $("cats").innerHTML = ["全部",...cats.map(([k])=>k)].map(k=>{
+    const n = k==="全部" ? sessions.length : cats.find(c=>c[0]===k)[1].length;
+    const closable = (k==="全部"?sessions:cats.find(c=>c[0]===k)[1]).filter(s=>s.verdict==="close").length;
+    return `<button data-cat="${k}" class="${catFilter===k?"on":""}">${k} ${n}${closable?` · 可关${closable}`:""}</button>`;
+  }).join("");
+  document.querySelectorAll("#cats button").forEach(b=>b.onclick=()=>{catFilter=b.dataset.cat;renderSources()});
+  const groups = cats.filter(([k])=>catFilter==="全部"||k===catFilter);
+  $("list").innerHTML = groups.map(([k,list])=>{
+    const items=list.filter(s=>!q||s.title.includes(q));
+    if(!items.length) return "";
+    const closable=items.filter(s=>s.verdict==="close").length;
+    return `<div class="group-head"><strong>${k}</strong><span>${items.length} 个${closable?` · 可关 ${closable}`:""}</span>`+
+      (closable?`<button data-clean-cat="${k}">清理本类</button>`:"")+`</div>`+
+      items.map(s=>`
     <label class="source"><input type="checkbox" data-id="${s.id}" ${selected.has(s.id)?"checked":""}>
     <span><b><span class="dot ${s.state}"></span>${s.title}</b>
-    <small>${s.intentLabel||""}${s.deadline?" · 截止 "+s.deadline:""} · ${s.verdictReason||""}</small></span></label>`).join("")
-    || "<p>还没有来源，打开几个网页试试。</p>";
+    <small>${s.deadline?"截止 "+s.deadline+" · ":""}${s.verdictReason||""}</small></span></label>`).join("");
+  }).join("") || "<p>还没有来源，打开几个网页试试。</p>";
   document.querySelectorAll("#list input").forEach(c=>c.onchange=()=>{
     c.checked ? selected.add(c.dataset.id) : selected.delete(c.dataset.id);
     $("count").textContent = sessions.length + " 个来源 · 已选 " + selected.size;
+  });
+  document.querySelectorAll("[data-clean-cat]").forEach(b=>b.onclick=async()=>{
+    const list=sessions.filter(s=>s.intentLabel===b.dataset.cleanCat && s.verdict==="close");
+    for(const s of list){ try{ await chrome.runtime.sendMessage({type:"close",id:s.id}); }catch{} }
+    load();
   });
 }
 function sel() { return sessions.filter(s=>selected.has(s.id)); }
@@ -38,8 +62,10 @@ async function answer(q) {
   if (/清理|关掉.*可以|帮我关/.test(q)) {
     const closable = src.filter(s=>s.verdict==="close");
     if (!closable.length) return say("选中的来源里没有可安全关闭的。表单未提交、有截止日期的我都不会动。");
-    say(`可以关 ${closable.length} 个，关之前我会先存摘要到收集箱：\n` +
-        closable.slice(0,10).map(s=>"· "+s.title).join("\n") + (closable.length>10?`\n…等共 ${closable.length} 个`:""));
+    const byCat={}; closable.forEach(s=>{(byCat[s.intentLabel]=byCat[s.intentLabel]||[]).push(s)});
+    say(`智能清理计划：共可关 ${closable.length} 个，按分类：\n`+
+        Object.entries(byCat).map(([k,v])=>`【${k}】${v.length} 个`).join("\n")+
+        `\n\n保留 ${src.length-closable.length} 个（表单未提交/有截止/进行中）。关之前先存摘要到收集箱。`);
     for (const s of closable) { try{ await chrome.runtime.sendMessage({type:"close",id:s.id}); }catch{} }
     say("关完了，摘要都在收集箱里，之后能搜回来。"); load(); return;
   }
