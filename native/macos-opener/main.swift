@@ -9,7 +9,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { NSApp.terminate(nil) }
     }
     func forward(_ url: URL) {
-        var req = URLRequest(url: URL(string: "http://127.0.0.1:8790/open-session")!)
+        var req = URLRequest(url: URL(string: "http://127.0.0.1:8795/open-session")!)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "content-type")
         req.httpBody = try? JSONSerialization.data(withJSONObject: ["url": url.absoluteString])

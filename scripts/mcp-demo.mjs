@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Demo: a desktop agent talking to moon-session over MCP.
-const URL_ = "http://127.0.0.1:8790/mcp";
+const URL_ = "http://127.0.0.1:8795/mcp";
 let id = 0;
 async function rpc(method, params) {
   const res = await fetch(URL_, { method: "POST", headers: { "content-type": "application/json" },

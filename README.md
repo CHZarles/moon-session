@@ -77,7 +77,7 @@ bash scripts/build.sh          # moon check + test + build，产物进 extension
 3. 启动 MCP 桥接，桌面 agent 即可调用：
 
 ```bash
-node bridge/server.mjs         # http://127.0.0.1:8790/mcp
+node bridge/server.mjs         # http://127.0.0.1:8795/mcp
 node scripts/mcp-demo.mjs      # 演示：列 session、搜索、拒绝关重要标签、关闭过期标签、收集
 ```
 

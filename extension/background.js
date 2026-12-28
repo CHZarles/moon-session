@@ -2,7 +2,7 @@
 // All classification/verdict logic comes from the MoonBit core (core.js).
 import * as core from "./core.js";
 
-const BRIDGE = "http://127.0.0.1:8790";
+const BRIDGE = "http://127.0.0.1:8795";
 let sessions = {}; // tabId -> session
 let collected = [];
 
@@ -93,7 +93,7 @@ chrome.tabs.onCreated.addListener(async (tab) => {
   await restore();
   const url = tab.pendingUrl || tab.url || "";
   const { captureExternal = true } = await chrome.storage.local.get("captureExternal");
-  if (captureExternal && !tab.openerTabId && /^https?:/.test(url) && !url.includes("127.0.0.1:8790")) {
+  if (captureExternal && !tab.openerTabId && /^https?:/.test(url) && !url.includes("127.0.0.1:8795")) {
     sessions[tab.id] = enrich({
       id: String(tab.id), tabId: tab.id, title: url, url,
       summary: "由外部应用打开，已捕获为 session", intent: core.classify_intent("", url, ""),

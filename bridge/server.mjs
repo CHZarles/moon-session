@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { execFile } from "node:child_process";
 import * as core from "../extension/core.js";
 
-const PORT = 8790;
+const PORT = 8795;
 const DAY = 86400000;
 const iso = (d) => new Date(Date.now() + d * DAY).toISOString().slice(0, 10);
 
