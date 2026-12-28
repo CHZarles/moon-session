@@ -97,3 +97,26 @@ test "summary tags markdown" {
     ),
   )
 }
+
+///|
+test "intent edge cases" {
+  assert_eq(classify_intent("Bilibili 视频", "https://bilibili.com/v", ""), "media")
+  assert_eq(classify_intent("GitHub issue", "https://github.com/x/y", ""), "dev")
+  assert_eq(classify_intent("随机页面", "https://example.com", "hello"), "other")
+  assert_eq(intent_label("unknown"), "其他")
+}
+
+///|
+test "deadline formats and invalid dates" {
+  assert_eq(extract_deadline("截止 2026/12/31", 2026), "2026-12-31")
+  assert_eq(extract_deadline("活动 2027-01-05 开始", 2026), "2027-01-05")
+  assert_eq(extract_deadline("编号 12345 无日期", 2026), "")
+}
+
+///|
+test "safety gate sensitive fields" {
+  assert_eq(safety_check("text", "otp code"), "block")
+  assert_eq(safety_check("text", "银行卡号"), "block")
+  assert_eq(safety_check("button", "付款"), "confirm")
+  assert_eq(safety_check("text", "邮箱"), "allow")
+}
