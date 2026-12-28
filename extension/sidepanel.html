@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>moon-session</title>
+<link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="moon">◐</span><div><h1>moon-session</h1><p>每个标签页，都是一个 agent session</p></div></div>
+  <div class="head-actions">
+    <button id="btn-clean" class="primary">一键清理</button>
+    <button id="btn-export" title="导出 Markdown">导出</button>
+  </div>
+</header>
+
+<section class="stats" id="stats"></section>
+
+<div class="searchbar">
+  <input id="search" type="search" placeholder="问 agent：我上次看的那个报名在哪？">
+  <button id="btn-search">找回</button>
+</div>
+
+<nav class="tabs" id="filters">
+  <button data-f="all" class="on">全部</button>
+  <button data-f="active">进行中</button>
+  <button data-f="pending">待处理</button>
+  <button data-f="closable">可关闭</button>
+  <button data-f="collected">收集箱</button>
+  <button data-f="archived">已归档</button>
+</nav>
+
+<main id="list" aria-live="polite"></main>
+<div id="empty" class="empty" hidden>
+  <div class="empty-icon">◐</div>
+  <p>这里还没有 session。</p>
+  <p class="muted">打开几个网页，agent 会为每个标签建一个 session，记得它为什么开着。</p>
+</div>
+
+<section id="harness" class="harness" hidden>
+  <div class="harness-head"><strong>Agent 正在工作</strong><button id="btn-stop">停止接管</button></div>
+  <ol id="steps"></ol>
+</section>
+
+<section class="panel" id="detail" hidden></section>
+
+<footer>
+  <details>
+    <summary>小电脑 · SSH（路线图）</summary>
+    <div class="terminal"><span class="muted">$</span> ssh 本地机器 — 终端面板占位，设计见 README 路线图。本地桥接已可执行只读命令演示。</div>
+  </details>
+  <details>
+    <summary>设置 · LLM（可选）</summary>
+    <label>OpenAI 兼容接口地址 <input id="llm-url" placeholder="https://api.example.com/v1"></label>
+    <label>API Key（只存本地） <input id="llm-key" type="password" placeholder="不填则用规则版 agent"></label>
+    <label>模型 <input id="llm-model" placeholder="gpt-4o-mini"></label>
+    <button id="btn-save-llm">保存</button>
+    <p class="muted">无 Key 也能完整使用：摘要、意图、截止、关闭判断全部由 MoonBit 核心规则完成。</p>
+  </details>
+  <p class="muted small">MCP 桥接：<code>node bridge/server.mjs</code> 后，桌面 agent 可调用 list_sessions 等工具。</p>
+</footer>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-card">
+    <h2 id="modal-title"></h2>
+    <div id="modal-body"></div>
+    <div class="modal-actions">
+      <button id="modal-cancel">取消</button>
+      <button id="modal-ok" class="primary">确认</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="sidepanel.js"></script>
+</body>
+</html>
