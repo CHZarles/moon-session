@@ -8,6 +8,8 @@ pub fn classify_intent(String, String, String) -> String
 
 pub fn close_verdict(String, Int32, Int32, Bool, Bool, Bool, Bool) -> String
 
+pub fn deadline_label(Int32) -> String
+
 pub fn extract_deadline(String, Int32) -> String
 
 pub fn intent_label(String) -> String
