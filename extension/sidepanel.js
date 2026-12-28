@@ -75,7 +75,7 @@ function render() {
       <div class="meta">
         <span class="pill ${s.state}">${stateLabel[s.state] || s.state}</span>
         <span class="pill">${escapeHtml(s.intentLabel)}</span>
-        ${s.deadline ? `<span class="pill deadline">截止 ${s.deadline}</span>` : ""}
+        ${s.deadline ? `<span class="pill deadline">截止 ${s.deadline} · ${core.deadline_label(deadlineDays(s.deadline))}</span>` : ""}
         ${(s.tags || "").split(",").filter(Boolean).map((t) => `<span class="pill">${escapeHtml(t)}</span>`).join("")}
       </div>
       <p class="summary">${escapeHtml(s.summary)}</p>

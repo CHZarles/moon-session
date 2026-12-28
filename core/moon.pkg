@@ -18,6 +18,7 @@ options(
         "mcp_tool_list",
         "mcp_route",
         "mcp_result",
+        "deadline_label",
       ],
       "format": "esm",
     },
