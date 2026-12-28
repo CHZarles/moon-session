@@ -86,7 +86,12 @@ async function pollBridgeCommands() {
 }
 
 chrome.runtime.onInstalled.addListener(() => { restore().then(scanAll); });
-chrome.action.onClicked.addListener((tab) => chrome.sidePanel.open({ windowId: tab.windowId }));
+chrome.action.onClicked.addListener(async () => {
+  const url = chrome.runtime.getURL("app.html");
+  const tabs = await chrome.tabs.query({ url });
+  if (tabs.length) await chrome.tabs.update(tabs[0].id, { active: true });
+  else await chrome.tabs.create({ url });
+});
 // Capture default-browser opens: a tab created by an external app (no opener)
 // is turned into a session page instead of a raw tab.
 chrome.tabs.onCreated.addListener(async (tab) => {
@@ -103,7 +108,7 @@ chrome.tabs.onCreated.addListener(async (tab) => {
     });
     await persist();
     await chrome.tabs.update(tab.id, { url: chrome.runtime.getURL("session.html") + "?url=" + encodeURIComponent(url) });
-    chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {});
+    
     return;
   }
   snapshotTab(tab).then(persist);

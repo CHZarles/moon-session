@@ -125,7 +125,7 @@ document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{
 $("search").oninput=renderSources;
 $("sel-all").onclick=()=>{sessions.forEach(s=>selected.add(s.id));load()};
 $("sel-none").onclick=()=>{selected.clear();load()};
-$("btn-clean").onclick=()=>{document.querySelector('[data-t="chat"]').click();say("帮我清理可以关的",true);answer("帮我清理可以关的")};
+$("btn-clean").onclick=()=>{say("帮我清理可以关的",true);answer("帮我清理可以关的")};
 document.querySelectorAll("#quick button").forEach(b=>b.onclick=()=>{say(b.dataset.q,true);answer(b.dataset.q)});
 document.querySelectorAll("[data-note]").forEach(b=>b.onclick=()=>note(b.dataset.note));
 $("send").onclick=()=>{const v=$("input").value.trim();if(!v)return;$("input").value="";say(v,true);answer(v)};

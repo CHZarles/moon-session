@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>moon-session</title><link rel="stylesheet" href="sidepanel.css">
+<style>
+body{flex-direction:row}
+#left{width:320px;border-right:1px solid #ececec;display:flex;flex-direction:column;background:#f9f9f9}
+#center{flex:1;display:flex;flex-direction:column;max-width:820px;margin:0 auto;width:100%}
+#right{width:300px;border-left:1px solid #ececec;display:flex;flex-direction:column}
+.pane{padding:12px}
+#tabs{display:none}
+@media(max-width:1000px){#right{display:none}}
+@media(max-width:700px){#left{display:none}}
+</style></head>
+<body>
+<div id="left">
+  <header><strong>◐ moon-session</strong><span id="count"></span></header>
+  <section id="pane-sources" class="pane">
+    <input id="search" type="search" placeholder="搜索来源…">
+    <div class="row"><button id="sel-all">全选</button><button id="sel-none">全不选</button><button id="btn-clean">智能清理</button></div>
+    <div id="cats" class="row wrap"></div>
+    <div id="list"></div>
+  </section>
+</div>
+<div id="center">
+  <nav id="tabs"><button data-t="sources">来源</button><button data-t="chat" class="on">对话</button><button data-t="notes">笔记</button></nav>
+  <section id="pane-chat" class="pane">
+    <main id="chat"></main>
+    <div id="quick">
+      <button data-q="总结一下选中的来源">总结来源</button>
+      <button data-q="哪些标签可以关？">哪些可以关？</button>
+      <button data-q="这些页面之间有什么关系？">找关系</button>
+      <button data-q="帮我清理可以关的">帮我清理</button>
+    </div>
+    <footer><textarea id="input" rows="1" placeholder="问任何问题，基于选中的来源…"></textarea>
+    <div class="composer-bar"><button class="plus">+</button><span class="model-chip">GLM-5.3</span><span class="spacer"></span><button id="send">↑</button></div></footer>
+  </section>
+</div>
+<div id="right">
+  <header><strong>笔记</strong></header>
+  <section id="pane-notes" class="pane">
+    <div class="row wrap">
+      <button data-note="summary">生成摘要</button><button data-note="faq">生成 FAQ</button>
+      <button data-note="timeline">时间线</button><button data-note="actions">待办清单</button>
+    </div>
+    <div id="notes"></div>
+  </section>
+</div>
+<script src="sidepanel.js"></script>
+</body></html>
