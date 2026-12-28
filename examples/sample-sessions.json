@@ -1,0 +1,44 @@
+{
+  "description": "内置示例 session 数据的结构说明：侧边栏无扩展环境时用同类数据演示，桥接未连扩展时亦然。字段与 core/core.mbt 的判断输入一一对应。",
+  "sessions": [
+    {
+      "id": "s1",
+      "title": "2026 MoonBit 黑客松项目申报",
+      "url": "https://example.com/form",
+      "intent": "signup",
+      "deadline": "2026-12-31",
+      "ageHours": 100,
+      "duplicate": false,
+      "collected": false,
+      "formUnsubmitted": true,
+      "pinned": false,
+      "expectedVerdict": "keep|表单未提交，关掉会丢填写进度"
+    },
+    {
+      "id": "s3",
+      "title": "已结束的活动页",
+      "url": "https://example.com/event",
+      "intent": "event",
+      "deadline": "2026-12-20",
+      "ageHours": 200,
+      "duplicate": false,
+      "collected": false,
+      "formUnsubmitted": false,
+      "pinned": false,
+      "expectedVerdict": "close|活动/截止日期已过期"
+    },
+    {
+      "id": "s4",
+      "title": "MoonBit 文档（重复打开）",
+      "url": "https://docs.example.com",
+      "intent": "reference",
+      "deadline": "",
+      "ageHours": 30,
+      "duplicate": true,
+      "collected": true,
+      "formUnsubmitted": false,
+      "pinned": false,
+      "expectedVerdict": "close|与另一个标签重复打开"
+    }
+  ]
+}
