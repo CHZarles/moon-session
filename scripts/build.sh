@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Build the MoonBit core to JS and place it into the extension + verify.
 set -euo pipefail
+if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+  echo "usage: bash scripts/build.sh   # check + test + build MoonBit core into extension/"
+  exit 0
+fi
 cd "$(dirname "$0")/.."
 export PATH="$HOME/.moon/bin:$PATH"
 moon check --target js
