@@ -1,6 +1,6 @@
 // NotebookLM-style: tabs are sources, chat answers grounded in selected
 // sources with citations, notes pane generates summary/FAQ/timeline/actions.
-let sessions = [], collected = [], selected = new Set(), catFilter = "全部";
+let sessions = [], collected = [], selected = new Set(), catFilter = "全部", history = [];
 const $ = (id) => document.getElementById(id);
 const demo = [
   {id:"1",title:"2026 MoonBit 黑客松项目申报",url:"https://example.com/form",summary:"报名表，截止 2026-12-31，表单未提交",intentLabel:"报名/申报",verdict:"keep",verdictReason:"表单未提交",state:"active",deadline:"2026-12-31"},
@@ -85,7 +85,21 @@ async function answer(q) {
     return say("按意图分组看，它们是这样关联的：\n\n"+
       Object.entries(by).map(([k,v])=>`【${k}】${v.length} 个\n`+v.slice(0,5).map(t=>"· "+t).join("\n")).join("\n\n"));
   }
-  // search-like question: match titles/summaries
+  // Real chatbot via bridge -> local LLM, grounded in selected sources.
+  const typing = say("思考中…");
+  try {
+    const r = await fetch("http://127.0.0.1:8795/chat", {method:"POST",
+      headers:{"content-type":"application/json"},
+      body: JSON.stringify({message:q, history, sources:src})});
+    const j = await r.json();
+    if (j.text) {
+      typing.innerHTML = j.text.replace(/\[(\d+)\]/g,'<span class="cite">[$1]</span>');
+      history.push({role:"user",content:q},{role:"assistant",content:j.text});
+      $("chat").scrollTop=$("chat").scrollHeight; return;
+    }
+    typing.remove();
+  } catch { typing.remove(); }
+  // fallback: search-like question
   const hits = src.filter(s=>(s.title+s.summary).split("").some(ch=>q.includes(ch)) &&
     q.replace(/[？?，。\s]/g,"").split("").filter(ch=>(s.title+s.summary).includes(ch)).length>=2);
   if (hits.length) return say("在选中的来源里找到相关的：\n"+

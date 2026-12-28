@@ -98,6 +98,29 @@ const server = createServer(async (req, res) => {
     if (body.url) commands.push({ action: "open_session", url: body.url });
     return send(200, { ok: true, queued: commands.length });
   }
+  if (req.url === "/chat" && req.method === "POST") {
+    // Real chatbot: grounded in the selected sources, via local magpie gateway.
+    const sources = (body.sources || []).slice(0, 40)
+      .map((x,i)=>`[${i+1}] ${x.title} | ${x.intentLabel||""} | ${x.summary||""} | ${x.url}`).join("\n");
+    const history = (body.history || []).slice(-10);
+    try {
+      const r = await fetch("http://127.0.0.1:3425/v1/chat/completions", {
+        method: "POST", headers: {"content-type":"application/json"},
+        body: JSON.stringify({
+          model: body.model || "mistral-vibe/zai-glm-5-3",
+          messages: [
+            {role:"system", content:"你是 moon-session，浏览器里的 agent。用户打开的标签页是你的来源（sources），回答要基于来源并用 [n] 标注引用。中文回答，简洁自然，像 chatbot 一样对话。来源如下：\n"+sources},
+            ...history,
+            {role:"user", content: body.message || ""},
+          ],
+        }),
+      });
+      const j = await r.json();
+      const text = j.choices?.[0]?.message?.content || "";
+      if (!text) return send(502, {error:"empty", detail: JSON.stringify(j).slice(0,300)});
+      return send(200, {text});
+    } catch (e) { return send(502, {error:String(e)}); }
+  }
   if (req.url === "/commands") { const c = commands; commands = []; return send(200, { commands: c }); }
   if (req.url === "/health") return send(200, { ok: true, source: state.source, sessions: live().length });
   if (req.url === "/exec-readonly" && req.method === "POST") {
